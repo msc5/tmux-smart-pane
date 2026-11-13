@@ -42,9 +42,21 @@ fi
 
 tmux bind "$UNDO_KEY" run-shell \
     "$CURRENT_DIR/scripts/undo-swap-pane.sh"
+
+# tmux 3.8 changed the default popup-style to a grey background, which tints
+# these full-screen pickers. Use the terminal's own colors instead ("default"
+# here falls back to popup-style, "terminal" does not).
+# (display-popup -s needs tmux 3.3+.)
+POPUP_STYLE=()
+_tmux_ver=$(tmux -V | sed -E 's/[^0-9]*([0-9]+)\.([0-9]+).*/\1 \2/')
+read -r _tmux_major _tmux_minor <<< "$_tmux_ver"
+if (( _tmux_major > 3 || (_tmux_major == 3 && _tmux_minor >= 3) )); then
+    POPUP_STYLE=(-s "bg=terminal,fg=terminal")
+fi
+
 tmux bind "$JUMP_SESSION_KEY" display-popup -w "100%" -h "100%" -b none \
-    -E "$CURRENT_DIR/scripts/jump-session.sh"
+    "${POPUP_STYLE[@]}" -E "$CURRENT_DIR/scripts/jump-session.sh"
 tmux bind "$JUMP_PANE_KEY" display-popup -w "100%" -h "100%" -b none \
-    -E "$CURRENT_DIR/scripts/jump-pane.sh"
+    "${POPUP_STYLE[@]}" -E "$CURRENT_DIR/scripts/jump-pane.sh"
 tmux bind "$JUMP_LAST_KEY" run-shell \
     "$CURRENT_DIR/scripts/jump-last.sh #{q:client_name} #{q:session_name}"

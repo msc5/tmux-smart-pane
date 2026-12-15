@@ -36,7 +36,7 @@ else
 fi
 
 # Update the sort timestamp for this session in the remote cache so it sorts to the top.
-_sed_inplace -E "/remote:$host:$sess/ s/[0-9]+/$(date +%s)/" "$REMOTE_SESSIONS_CACHE_PATH"
+_touch_remote_session "$host" "$sess"
 
 # Check for pending navigation requests set by jump-session.sh on the remote
 # via the forwarded local socket. Read and clear each var atomically.

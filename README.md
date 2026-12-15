@@ -152,11 +152,11 @@ StreamLocalBindUnlink yes
 
 ## Remote sessions in the picker
 
-Remote sessions are discovered by querying `tmux list-panes` over SSH for every `Host` entry in `~/.ssh/config` (excluding wildcards and `github`). Results are fetched in parallel and written to a local cache file (`~/.local/share/tmux-smart-pane/`). The picker opens immediately using the cached results while a background refresh runs, so it never blocks on slow SSH connections.
+Remote sessions are discovered by querying `tmux list-panes` over SSH for every `Host` entry in `~/.ssh/config` (excluding wildcards and `github`). Results are fetched in parallel and cached per host (`~/.local/share/tmux-smart-pane/remote-sessions/`). The picker opens immediately using the cached results, then updates as each host answers, so one slow host never delays the others. Hosts are queried once each time the picker opens; rows labelled `...host` are cached and still being checked.
 
 Sessions are sorted alongside local sessions by recency — the last time you visited a remote session is tracked locally, and each visit updates the sort timestamp so recently used sessions rise to the top.
 
-If a host is unreachable, it is silently skipped (3-second connect timeout, `BatchMode yes`).
+If a host is unreachable, its last known sessions stay in the list, dimmed and labelled `(down) host`. It is checked again each time the picker opens and returns to normal once it answers. A host counts as unreachable after a 3-second connect timeout, or 10 seconds in total (which covers stale ControlMaster connections). Queries use `BatchMode yes`, so hosts that need a password prompt also show as down.
 
 **When connected via tmux-smart-pane**, the plugin forwards your local tmux socket to the remote over SSH. This means:
 - Your local machine's sessions appear in the picker on the remote (highlighted in green with `<- hostname`), so you can jump back without disconnecting.

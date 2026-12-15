@@ -101,14 +101,17 @@ _report() {
     _section "Cache"
     _kv "base path" "$SMART_PANE_BASE_PATH"
     _kv "swap cache" "$SMART_PANE_CACHE ($( [[ -f $SMART_PANE_CACHE ]] && echo present || echo missing))"
-    if [[ -f "$REMOTE_SESSIONS_CACHE_PATH" ]]; then
-        _kv "remote cache" "$REMOTE_SESSIONS_CACHE_PATH ($(wc -l < "$REMOTE_SESSIONS_CACHE_PATH" | tr -d ' ') rows)"
-        cut -d'|' -f2 "$REMOTE_SESSIONS_CACHE_PATH" | sed 's/^/    /'
-    else
-        _kv "remote cache" "$REMOTE_SESSIONS_CACHE_PATH (missing)"
-    fi
-    _kv "orphaned temp files" "$(find "$(dirname "$REMOTE_SESSIONS_CACHE_PATH")" -maxdepth 1 \
-        -name "$(basename "$REMOTE_SESSIONS_CACHE_PATH").??????" 2>/dev/null | wc -l | tr -d ' ')"
+    _kv "remote cache" "$REMOTE_SESSIONS_CACHE_DIR ($( [[ -d $REMOTE_SESSIONS_CACHE_DIR ]] && echo present || echo missing))"
+    local rows cached_host
+    for rows in "$REMOTE_SESSIONS_CACHE_DIR"/*.rows; do
+        [[ -f "$rows" ]] || continue
+        cached_host=$(basename "$rows" .rows)
+        cut -d'|' -f3 "$rows" | sed "s|^|    $cached_host:|"
+    done
+    echo "Hosts marked down:"
+    find "$REMOTE_SESSIONS_CACHE_DIR" -name '*.down' 2>/dev/null |
+        sed -E 's|.*/(.*)\.down$|    \1|' | _or_none
+    _kv "temp files" "$(find "$REMOTE_SESSIONS_CACHE_DIR" -name '.tmp.*' 2>/dev/null | wc -l | tr -d ' ')"
 
     _section "SSH"
     local hosts

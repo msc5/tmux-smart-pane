@@ -6,6 +6,10 @@ if [[ "$id" == remote:* ]]; then
     rest="${id#remote:}"
     host="${rest%%:*}"
     sess="${rest#*:}"
+    if [[ -e "$REMOTE_SESSIONS_CACHE_DIR/$host.down" ]]; then
+        printf "(%s was unreachable when last checked)\n" "$host"
+        exit 0
+    fi
     ssh "${TMSP_SSH_LOG_OPTS[@]}" \
         -o ConnectTimeout=2 \
         -o BatchMode=yes \

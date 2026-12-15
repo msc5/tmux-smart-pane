@@ -27,6 +27,13 @@ _log debug "picker opened (standalone=$STANDALONE fallback=${FALLBACK_SESSION:-<
 KILL_SESSION="$PLUGIN_DIR/scripts/kill-session.sh"
 HEADER="Jump to Session (ctrl-x: kill session)"
 
+# Query remote hosts in the background; `load-action` reloads the list as each
+# one answers. Ignoring HUP lets the refresh finish after the picker closes, so
+# a dead host still gets marked down if a selection is made before it times out.
+TMSP_REFRESH_DIR=$(mktemp -d)
+export TMSP_REFRESH_DIR
+( trap '' HUP; exec "$JUMP_LIST" refresh ) < /dev/null &> /dev/null &
+
 selected=$(
     fzf --delimiter='|' \
         --ansi \
@@ -39,10 +46,12 @@ selected=$(
         --preview "$PREVIEW {1}" \
         --prompt "@$(hostname) > " \
         --header "$HEADER" \
-        --bind "load:reload-sync($JUMP_LIST all)" \
+        --bind "load:transform($JUMP_LIST load-action)" \
         --bind "ctrl-x:execute-silent($KILL_SESSION {1})+reload($JUMP_LIST all 1)" \
         < <("$JUMP_LIST" all 1)
 )
+rm -rf "$TMSP_REFRESH_DIR"
+unset TMSP_REFRESH_DIR
 
 p_id="${selected%%|*}"
 _log info "selected: ${p_id:-<cancelled>}"

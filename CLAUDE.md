@@ -27,11 +27,11 @@ Requirements: tmux 3.2+, fzf, bash 4+ (macOS ships bash 3 — use `/opt/homebrew
 Sets up the `pane-focus-in` hook (writes `@last_seen` unix timestamp as a pane option), reads config options, and registers all keybindings. Also configures the pass-through lock mode (`M-=` by default) that disables the outer prefix so keystrokes flow to a nested tmux session.
 
 **`scripts/helpers.sh`** — sourced by all other scripts, never executed directly.  
-Sets `PLUGIN_DIR` (canonical path to the plugin root) and shared variables (`SMART_PANE_CACHE`, `REMOTE_SESSIONS_CACHE_PATH`). Also applies the `@smart-pane-cache-path` tmux option override at source time.  
+Sets `PLUGIN_DIR` (canonical path to the plugin root) and shared variables (`SMART_PANE_CACHE`, `REMOTE_SESSIONS_CACHE_DIR`). Also applies the `@smart-pane-cache-path` tmux option override at source time.  
 Key functions:
 - `_humanize_seconds` — formats a duration for display
 - `_tmux_fg_cmd_lines` — single `ps` pass to map `tty → foreground command` for all panes
-- `_sed_inplace` — portable in-place sed wrapper (GNU sed uses `-i`, BSD sed requires `-i ''`)
+- `_touch_remote_session` — bumps a cached remote session's recency
 
 **Logging** — also set up in `helpers.sh`. The level comes from `@smart-pane-log-level` (`off|error|info|debug|trace`). It is read once per process tree and exported as `TMSP_LOG_LEVEL`, so child scripts and fzf previews skip the tmux lookup. Use `_log <level> <msg>` to write to `SMART_PANE_LOG` (`debug.log` under the base path). For diagnostics that matter, redirect stderr to `2>>"$TMSP_ERR"` instead of `2>/dev/null`; `TMSP_ERR` is `/dev/null` unless the level is debug or higher. Pass `"${TMSP_SSH_LOG_OPTS[@]}"` to `ssh` (adds `-E`, and `-v` at trace). At debug the scripts set an ERR trap with errtrace. Because of that, don't write bare `(( expr ))` statements that can evaluate to 0; use `x=$(( ... ))` or a condition instead. At trace, `set -x` writes to the log through `BASH_XTRACEFD`.
 
@@ -46,7 +46,9 @@ Args: `host sess saved-session`. Establishes an SSH session to the remote, sets 
 
 **Last location** — the local server's global `@smart-pane-last-location` option holds the previous location as `local:<session>` or `remote:<host>:<session>`. A `client-session-changed[47]` hook updates it on every local switch; `jump-session.sh` and `jump-last.sh` set it to the local session before leaving for a remote, and `connect-remote.sh` sets it to the remote session once SSH exits. On a managed remote, `jump-last.sh` sets `TMSP_PENDING_LAST` through the forwarded socket and detaches, and `connect-remote.sh` routes to the stored location.
 
-**Recency tracking for remote sessions** — `connect-remote.sh` updates the sort timestamp in the flat cache file (`REMOTE_SESSIONS_CACHE_PATH`) after each connection, so recently visited remote sessions sort to the top of the picker on next open.
+**Recency tracking for remote sessions** — `connect-remote.sh` updates the session's `@last_seen` field in the host's cache file (via `_touch_remote_session`) after each connection, so recently visited remote sessions sort to the top of the picker on next open.
+
+**Remote session cache and refresh** — `REMOTE_SESSIONS_CACHE_DIR` holds `<host>.rows` (raw rows in `TMSP_SESSION_FMT`, formatted at display time) and `<host>.down` (present while the host is unreachable; its rows are kept and shown dimmed). `jump-session.sh` starts `jump-list.sh refresh` in the background once per open, which queries hosts in parallel and updates each host's files as it answers. Progress is shared through the temp dir `$TMSP_REFRESH_DIR` (`done.<host>`, `finished`, `shown`). fzf's `load` event runs `jump-list.sh load-action`, which returns `reload-sync(jump-list.sh next)` while hosts are outstanding; `next` blocks until another host answers. `load` fires after every reload, so never bind it to an unconditional reload: that loops. The refresh deliberately outlives the picker so dead hosts still get marked. `TMSP_HOST_DEADLINE` (10s) is a hard per-host limit, because `ConnectTimeout` doesn't apply to an existing ControlMaster.
 
 **Cache** — a bash `declare -A CACHE` file at `~/.local/share/tmux-smart-pane/cache.sh` (overridable via `@smart-pane-cache-path`). Currently only stores `CACHE[swap-pane]="src:target"` for undo.
 

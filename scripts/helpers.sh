@@ -5,7 +5,9 @@ PLUGIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 : "${SMART_PANE_BASE_PATH:=${HOME}/.local/share/tmux-smart-pane/}"
 : "${SMART_PANE_CACHE:=${SMART_PANE_BASE_PATH}/swap-cache.sh}"
-: "${REMOTE_SESSIONS_CACHE_PATH:=${SMART_PANE_BASE_PATH}/jump-cache-remote-sessions.txt}"
+: "${REMOTE_SESSIONS_CACHE_DIR:=${SMART_PANE_BASE_PATH%/}/remote-sessions}"
+# Seconds before a remote session query is abandoned and the host marked down.
+: "${TMSP_HOST_DEADLINE:=10}"
 
 # Allow tmux.conf to override the cache path.
 _cache_opt=$(tmux show-option -gqv "@smart-pane-cache-path" 2>/dev/null)
@@ -107,13 +109,15 @@ _tmux_fg_cmd_lines() {
         }'
 }
 
-# Portable in-place sed: GNU sed uses -i, BSD sed requires -i ''.
-_sed_inplace() {
-    if sed --version 2>/dev/null | grep -q GNU; then
-        sed -i "$@"
-    else
-        sed -i '' "$@"
-    fi
+# Set a cached remote session's @last_seen (the last field of TMSP_SESSION_FMT)
+# to now, so it sorts to the top of the picker.
+_touch_remote_session() {
+    local sess="$2" rows="$REMOTE_SESSIONS_CACHE_DIR/$1.rows" tmp
+    [[ -f "$rows" ]] || return 0
+    tmp=$(mktemp "$REMOTE_SESSIONS_CACHE_DIR/.tmp.XXXXXX") || return 0
+    SESS="$sess" awk -F'|' -v OFS='|' -v now="$(date +%s)" \
+        '$3 == ENVIRON["SESS"] { $8 = now } { print }' "$rows" > "$tmp" &&
+        mv -f "$tmp" "$rows"
 }
 
 _get_ssh_hosts() {

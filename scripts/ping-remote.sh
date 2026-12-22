@@ -11,7 +11,7 @@ parent=$PPID
 reply_timeout=10
 
 interval=$(tmux show-option -gqv "@smart-pane-ping-interval" 2>/dev/null)
-interval="${interval:-5}"
+interval="${interval:-2}"
 if [[ ! "$interval" =~ ^[1-9][0-9]*$ ]]; then
     _log debug "ping disabled (@smart-pane-ping-interval=$interval)"
     exit 0

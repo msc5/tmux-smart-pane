@@ -77,7 +77,7 @@ _(auto)_ Space-separated list of SSH hosts to query for remote sessions; if unse
 (default: `off`) Set to `on` to enable tmuxinator integration (see [tmuxinator integration](#tmuxinator-integration))
 
 ### `@smart-pane-ping-interval`
-(default: `5`) Seconds between ping measurements while connected to a remote session; `off` disables them (see [ping](#ping))
+(default: `2`) Seconds between ping measurements while connected to a remote session; `off` disables them (see [ping](#ping))
 
 ### `@smart-pane-log-level`
 (default: `off`) One of `off`, `error`, `info`, `debug`, `trace`. Logs to `~/.local/share/tmux-smart-pane/debug.log` (see [troubleshooting](#troubleshooting))
@@ -170,10 +170,10 @@ If a host is unreachable, its last known sessions stay in the list, dimmed and l
 While you are connected to a remote session, the plugin measures the round-trip time from your local machine and publishes it on the remote as the tmux option `@smart-pane-ping`, in whole milliseconds. Add it to the status line in the **remote's** `tmux.conf`:
 
 ```
-set -g status-right "#{?@smart-pane-ping,#{@smart-pane-ping}ms ,}#{host}"
+set -g status-right "#{?@smart-pane-ping,#{p-6:@smart-pane-ping}ms ,}#{host}"
 ```
 
-The option is unset when no measurement is available, so the `#{?...}` conditional hides the segment.
+The option is unset when no measurement is available, so the `#{?...}` conditional hides the segment. `p-6` pads the number to a fixed width so the rest of the status line doesn't shift as it changes.
 
 It times a one-line echo over your existing SSH connection, so it reflects the lag you feel, including jump hosts and heavy output. This needs [ControlMaster](#ssh-setup) and bash 5+ on the local machine, and `pkill` on the remote; otherwise the option stays unset. If the connection stalls, the last value remains until it recovers or closes. The option is global to the remote tmux server, so two machines connected to the same server overwrite each other's value.
 

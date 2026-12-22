@@ -42,6 +42,8 @@ Args: `host sess saved-session`. Establishes an SSH session to the remote, sets 
 
 **`TMSP_MANAGED` signal** — `connect-remote.sh` sets `TMSP_MANAGED=1` via `tmux set-environment -g` before `new-session`. `jump-session.sh` on the remote checks for this variable and, when set, simply detaches the client and exits — returning the terminal to `connect-remote.sh` on the local machine so it can re-open the picker.
 
+**Ping** — `connect-remote.sh` runs `ping-remote.sh` in the background for the life of the SSH session. It times echoes over a second channel on the ControlMaster and sets the remote's global `@smart-pane-ping` option (ms; unset when unavailable). The remote script stops the loop with `pkill` when tmux exits. This is required: an open channel keeps a ControlMaster without `ControlPersist` from exiting, which would hang the detach.
+
 **ControlMaster** — the plugin relies on the user's `~/.ssh/config` for ControlMaster/ControlPath/ControlPersist. No socket paths are hardcoded. When configured, remote session queries in `jump-list.sh` and preview fetches in `preview.sh` reuse the existing SSH channel and are near-instant.
 
 **Last location** — the local server's global `@smart-pane-last-location` option holds the previous location as `local:<session>` or `remote:<host>:<session>`. A `client-session-changed[47]` hook updates it on every local switch; `jump-session.sh` and `jump-last.sh` set it to the local session before leaving for a remote, and `connect-remote.sh` sets it to the remote session once SSH exits. On a managed remote, `jump-last.sh` sets `TMSP_PENDING_LAST` through the forwarded socket and detaches, and `connect-remote.sh` routes to the stored location.
@@ -69,4 +71,5 @@ Remote session IDs use the prefix `remote:<host>:<session>` throughout the pipel
 | `swap-pane.sh` | Swaps two panes and records the pair in the undo cache |
 | `undo-swap-pane.sh` | Reads cache, reverses the stored swap pair via `swap-pane.sh` |
 | `connect-remote.sh` | Runs outside tmux; manages SSH lifecycle and local re-attach |
+| `ping-remote.sh` | Background RTT probe; publishes `@smart-pane-ping` on the remote |
 | `preview.sh` | `tmux capture-pane` for local panes; SSH capture for remote sessions |

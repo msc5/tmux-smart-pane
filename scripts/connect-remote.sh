@@ -17,6 +17,12 @@ _log debug "forwarding local socket $local_socket_path -> $host:$remote_socket_p
 # TMSP_LOCAL_SOCKET: path on the remote where the local socket is forwarded.
 # Both are unset when tmux exits so they don't linger.
 
+# Publishes @smart-pane-ping on the remote. The remote script below stops it with
+# pkill; the [t] keeps that pattern from matching the script's own command line.
+ping_token="${remote_socket_path##*/}"
+"$PLUGIN_DIR/scripts/ping-remote.sh" "$host" "$ping_token" </dev/null >/dev/null 2>>"$TMSP_ERR" &
+ping_pid=$!
+
 ssh_start=$SECONDS
 ssh "${TMSP_SSH_LOG_OPTS[@]}" -t -R "${remote_socket_path}:${local_socket_path}" "$host" "
 clear
@@ -25,9 +31,12 @@ tmux set-environment -g TMSP_LOCAL_SOCKET $(printf %q "$remote_socket_path") >/d
 tmux new-session -As $(printf %q "$sess")
 tmux set-environment -gu TMSP_MANAGED >/dev/null 2>&1
 tmux set-environment -gu TMSP_LOCAL_SOCKET >/dev/null 2>&1
+pkill -f $(printf %q "[t]msp-ping $ping_token") >/dev/null 2>&1
+tmux set-option -gu @smart-pane-ping >/dev/null 2>&1
 rm -f $(printf %q "$remote_socket_path") 2>/dev/null
 "
 ssh_rc=$?
+kill "$ping_pid" 2>/dev/null || true
 # The remote script ends with rm -f, so a non-zero exit is almost always ssh itself failing.
 if (( ssh_rc != 0 )); then
     _log error "ssh $host exited $ssh_rc after $((SECONDS - ssh_start))s (connection or forwarding failure?)"
